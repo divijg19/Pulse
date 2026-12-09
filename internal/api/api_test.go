@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/stream"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/stream"
 )
 
 type flushRecorder struct {
@@ -103,6 +103,9 @@ func TestHandleRun_Valid(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), upstream.URL) {
 		t.Fatalf("response does not include URL: %q", rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), `"runId":`) {
+		t.Fatalf("response does not include runId: %q", rec.Body.String())
+	}
 }
 
 func TestStreamHandler_Headers(t *testing.T) {
@@ -125,6 +128,33 @@ func TestStreamHandler_Headers(t *testing.T) {
 	}
 	if cc := rec.Header().Get("Cache-Control"); cc != "no-cache" {
 		t.Fatalf("Cache-Control = %q", cc)
+	}
+	if conn := rec.Header().Get("Connection"); conn != "" {
+		t.Fatalf("Connection header must not be set, got %q", conn)
+	}
+	if body := rec.Body.String(); !strings.HasPrefix(body, "retry: 3000") {
+		t.Fatalf("stream does not open with a retry hint: %q", body)
+	}
+}
+
+func TestStreamHandler_Heartbeat(t *testing.T) {
+	old := streamHeartbeatInterval
+	streamHeartbeatInterval = 5 * time.Millisecond
+	t.Cleanup(func() { streamHeartbeatInterval = old })
+
+	hub := stream.NewHub()
+	handler := &StreamHandler{Hub: hub}
+
+	rec := &flushRecorder{httptest.NewRecorder()}
+	req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+	ctx, cancel := context.WithTimeout(req.Context(), 40*time.Millisecond)
+	defer cancel()
+	req = req.WithContext(ctx)
+
+	handler.ServeHTTP(rec, req)
+
+	if body := rec.Body.String(); !strings.Contains(body, ": keepalive") {
+		t.Fatalf("stream did not emit a heartbeat: %q", body)
 	}
 }
 
@@ -159,16 +189,20 @@ func TestStreamHandler_Integration(t *testing.T) {
 	body := strings.TrimRight(rec.Body.String(), "\n")
 	lines := strings.Split(body, "\n")
 
-	if len(lines) < 2 {
-		t.Fatalf("expected at least 2 lines, got %d: %q", len(lines), body)
+	eventIdx := -1
+	for i, line := range lines {
+		if strings.HasPrefix(line, "event: result") {
+			eventIdx = i
+			break
+		}
 	}
-	if !strings.HasPrefix(lines[0], "event: result") {
-		t.Fatalf("line 0 = %q", lines[0])
+	if eventIdx == -1 || eventIdx+1 >= len(lines) {
+		t.Fatalf("expected an event: result frame, got: %q", body)
 	}
-	if !strings.Contains(lines[1], `"status":200`) {
-		t.Fatalf("line 1 = %q", lines[1])
+	if !strings.Contains(lines[eventIdx+1], `"status":200`) {
+		t.Fatalf("data line = %q", lines[eventIdx+1])
 	}
-	if !strings.Contains(lines[1], `"latencyNs"`) {
-		t.Fatalf("line 1 missing latencyNs: %q", lines[1])
+	if !strings.Contains(lines[eventIdx+1], `"latencyNs"`) {
+		t.Fatalf("data line missing latencyNs: %q", lines[eventIdx+1])
 	}
 }

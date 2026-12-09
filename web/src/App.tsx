@@ -1,4 +1,11 @@
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onCleanup,
+	Show,
+} from "solid-js";
 
 type Result = {
 	status: number;
@@ -10,6 +17,7 @@ type Result = {
 
 	requestMethod?: string;
 	requestUrl?: string;
+	runId?: string;
 };
 
 export default function App() {
@@ -33,47 +41,52 @@ export default function App() {
 	const [isDrawerOpen, setIsDrawerOpen] = createSignal(false);
 	const [activeRequestMethod, setActiveRequestMethod] = createSignal("GET");
 	const [activeRequestUrl, setActiveRequestUrl] = createSignal("");
+	const [activeRunId, setActiveRunId] = createSignal("");
+	const [runError, setRunError] = createSignal("");
 
 	// LIVE TIMER STATE
 	const [elapsedMs, setElapsedMs] = createSignal(0);
 
 	// --- 🧮 LIVE MATH & METRICS ---
-	const maxLatency = () => {
+	// Memoized so each row doesn't re-scan the whole result list on render.
+	const maxLatency = createMemo(() => {
 		const res = results();
 		if (res.length === 0) return 0;
 		return res.reduce((max, r) => Math.max(max, r.latencyNs), 0);
-	};
+	});
 
-	const totalReqs = () => results().length;
+	const totalReqs = createMemo(() => results().length);
 
-	const successRate = () => {
-		const total = totalReqs();
-		if (total === 0) return "0%";
-		const successes = results().filter(
+	const successRate = createMemo(() => {
+		const res = results();
+		if (res.length === 0) return 0;
+		const successes = res.filter(
 			(r) => r.status >= 200 && r.status < 400,
 		).length;
-		return `${Math.round((successes / total) * 100)}%`;
-	};
+		return Math.round((successes / res.length) * 100);
+	});
 
-	const avgLatency = () => {
-		const total = totalReqs();
-		if (total === 0) return "0.00s";
-		const sum = results().reduce((acc, r) => acc + r.latencyNs, 0);
-		return formatLatency(sum / total);
-	};
+	const avgLatency = createMemo(() => {
+		const res = results();
+		if (res.length === 0) return 0;
+		const sum = res.reduce((acc, r) => acc + r.latencyNs, 0);
+		return sum / res.length;
+	});
 
-	const currentRPS = () => {
+	const currentRPS = createMemo(() => {
 		const total = totalReqs();
 		const seconds = elapsedMs() / 1000;
 		if (seconds === 0 || total === 0) return "0.0";
 		return (total / seconds).toFixed(1);
-	};
+	});
 
 	// --- 🔌 CONNECTION ---
 	createEffect(() => {
 		const eventSource = new EventSource("/stream");
 		eventSource.addEventListener("result", (event) => {
 			const data = JSON.parse(event.data) as Result;
+			// Ignore results from a different (overlapping) run.
+			if (data.runId && activeRunId() && data.runId !== activeRunId()) return;
 			setResults((prev) => [
 				...prev,
 				{
@@ -85,6 +98,16 @@ export default function App() {
 		});
 		eventSource.onerror = (err) => console.error("SSE Error:", err);
 		onCleanup(() => eventSource.close());
+	});
+
+	// Escape closes the result drawer, matching the button.
+	createEffect(() => {
+		if (!isDrawerOpen()) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setIsDrawerOpen(false);
+		};
+		window.addEventListener("keydown", onKeyDown);
+		onCleanup(() => window.removeEventListener("keydown", onKeyDown));
 	});
 
 	const addHeader = () => {
@@ -111,6 +134,9 @@ export default function App() {
 	const handleRun = async () => {
 		if (isRunning()) return;
 
+		const cc = Math.min(100, Math.max(1, Math.trunc(concurrency()) || 1));
+		setConcurrency(cc);
+
 		const parsedHeaders = reqHeaders().reduce<Record<string, string>>(
 			(acc, header) => {
 				const key = header.key.trim();
@@ -124,6 +150,11 @@ export default function App() {
 
 		setActiveRequestMethod(method());
 		setActiveRequestUrl(url());
+		const runId =
+			globalThis.crypto?.randomUUID?.() ??
+			`${Date.now()}-${Math.random().toString(36).slice(2)}`;
+		setActiveRunId(runId);
+		setRunError("");
 
 		setIsRunning(true);
 		setResults([]);
@@ -138,7 +169,7 @@ export default function App() {
 		}, 50);
 
 		try {
-			await fetch("/run", {
+			const res = await fetch("/run", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -146,21 +177,36 @@ export default function App() {
 					method: method(),
 					headers: parsedHeaders,
 					body: reqBody(),
-					concurrency: concurrency(),
+					concurrency: cc,
+					runId,
 				}),
 			});
+			if (!res.ok) {
+				const detail = (await res.text()).trim();
+				throw new Error(detail || `${res.status} ${res.statusText}`);
+			}
 		} catch (e) {
-			console.error("Failed to start run", e);
+			setRunError(e instanceof Error ? e.message : String(e));
 		} finally {
-			setTimeout(() => {
-				setIsRunning(false);
-				clearInterval(timer); // Stop the clock when done!
-			}, 500);
+			clearInterval(timer);
+			setElapsedMs(Date.now() - startTime);
+			// Give trailing SSE events a moment to land before leaving the running state.
+			setTimeout(() => setIsRunning(false), 500);
 		}
 	};
 
 	const formatLatency = (nanoseconds: number) => {
+		if (nanoseconds < 1_000_000) return `${Math.round(nanoseconds / 1_000)}µs`;
+		if (nanoseconds < 1_000_000_000)
+			return `${(nanoseconds / 1_000_000).toFixed(1)}ms`;
 		return `${(nanoseconds / 1_000_000_000).toFixed(2)}s`;
+	};
+
+	const statusLabel = (status: number) => {
+		if (status === 0) return "FAILED";
+		if (status < 300) return `${status} OK`;
+		if (status < 400) return `${status} RDR`;
+		return `${status} ERR`;
 	};
 
 	return (
@@ -243,16 +289,22 @@ export default function App() {
 										type="number"
 										value={concurrency()}
 										onInput={(e) =>
-											setConcurrency(Number(e.currentTarget.value))
+											setConcurrency(
+												Math.min(
+													100,
+													Math.max(1, Number(e.currentTarget.value) || 1),
+												),
+											)
 										}
 										min="1"
+										max="100"
 										class="no-spinner bg-transparent w-12 outline-none text-zinc-200 font-mono text-[15px] text-center"
 									/>
 								</div>
 
 								<button
 									type="button"
-									onClick={() => setConcurrency((c) => c + 1)}
+									onClick={() => setConcurrency((c) => Math.min(100, c + 1))}
 									class="px-2 py-1 rounded-md text-sm text-zinc-300 hover:bg-white/5 transition-colors cursor-pointer"
 								>
 									+
@@ -277,6 +329,12 @@ export default function App() {
 							</button>
 						</div>
 					</div>
+
+					<Show when={runError()}>
+						<div class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-mono text-rose-300 break-all">
+							{runError()}
+						</div>
+					</Show>
 
 					<Show when={showPayloadEditor()}>
 						<div class="bg-black/20 border-y border-white/5 p-4 rounded-xl">
@@ -368,9 +426,9 @@ export default function App() {
 								Success
 							</span>
 							<span
-								class={`font-mono text-sm ${parseFloat(successRate()) < 100 ? "text-amber-400" : "text-emerald-400"}`}
+								class={`font-mono text-sm ${successRate() < 100 ? "text-amber-400" : "text-emerald-400"}`}
 							>
-								{successRate()}
+								{successRate()}%
 							</span>
 						</div>
 						<div class="flex items-baseline gap-2 w-1/4 justify-center">
@@ -378,7 +436,7 @@ export default function App() {
 								Avg Latency
 							</span>
 							<span class="font-mono text-sm text-amber-400">
-								{avgLatency()}
+								{formatLatency(avgLatency())}
 							</span>
 						</div>
 						<div class="flex items-baseline gap-2 w-1/4 justify-end">
@@ -444,7 +502,7 @@ export default function App() {
 												></div>
 												<div class="relative z-10 flex justify-between w-full text-xs font-mono">
 													<span class="text-zinc-400 group-hover:text-zinc-200">
-														{res.status === 0 ? "FAILED" : `${res.status} OK`}
+														{statusLabel(res.status)}
 													</span>
 													<span
 														class={isError ? "text-rose-400" : "text-cyan-400"}
@@ -510,6 +568,9 @@ export default function App() {
 				</div>
 
 				<div
+					role="dialog"
+					aria-modal="true"
+					aria-label="Result details"
 					class={`fixed top-0 right-0 h-full w-150 max-w-full bg-[#09090b]/95 backdrop-blur-2xl border-l border-white/10 shadow-2xl z-50 transform transition-transform duration-300 ${isDrawerOpen() ? "translate-x-0" : "translate-x-full"}`}
 				>
 					<div class="h-full flex flex-col">

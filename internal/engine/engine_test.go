@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/stream"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/stream"
 )
 
 func TestExecuteSingle_Happy(t *testing.T) {
@@ -59,6 +59,9 @@ func TestExecuteSingle_Error(t *testing.T) {
 	}
 	if result.Error == "" {
 		t.Fatal("expected error for invalid address")
+	}
+	if result.Latency <= 0 {
+		t.Fatalf("expected measured latency on error, got %v", result.Latency)
 	}
 }
 
@@ -133,13 +136,20 @@ func TestExecuteConcurrent_CancelMidExecution(t *testing.T) {
 	go func() {
 		ExecuteConcurrent(ctx, model.RunRequest{
 			URL: srv.URL, Method: "GET", Concurrency: 10,
-		}, hub)
+		}, hub, "test-run")
 		close(done)
 	}()
 
 	// Let at least one result through
 	select {
-	case <-eventCh:
+	case event := <-eventCh:
+		result, ok := event.Data.(model.Result)
+		if !ok {
+			t.Fatalf("unexpected event data: %+v", event)
+		}
+		if result.RunID != "test-run" {
+			t.Fatalf("RunID = %q, want test-run", result.RunID)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for first result")
 	}
@@ -168,7 +178,7 @@ func TestExecuteConcurrent_Cancellation(t *testing.T) {
 	go func() {
 		ExecuteConcurrent(ctx, model.RunRequest{
 			URL: srv.URL, Method: "GET", Concurrency: 10,
-		}, hub)
+		}, hub, "")
 		close(done)
 	}()
 

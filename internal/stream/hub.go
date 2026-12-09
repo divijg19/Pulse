@@ -3,24 +3,24 @@ package stream
 import (
 	"sync"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 type Hub struct {
 	mu      sync.RWMutex
-	clients map[chan model.Event]bool
+	clients map[chan model.Event]struct{}
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		clients: make(map[chan model.Event]bool),
+		clients: make(map[chan model.Event]struct{}),
 	}
 }
 
 func (h *Hub) Add(ch chan model.Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.clients[ch] = true
+	h.clients[ch] = struct{}{}
 }
 
 func (h *Hub) Remove(ch chan model.Event) {

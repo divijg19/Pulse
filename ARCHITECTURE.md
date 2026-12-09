@@ -4,7 +4,7 @@ This document describes the production architecture, data contracts, lifecycle b
 
 ## System Overview
 
-Pulse has two user-facing entrypoints:
+Pulse has three user-facing CLI entrypoints:
 
 - `pulse`: canonical terminal UI.
 - `pulse web`: embedded browser WebUI server.
@@ -112,12 +112,12 @@ Validation:
 
 - `url` must be present and parse as request URI.
 - `concurrency` must be between 1 and 100.
+- `runId` is optional and capped at 64 characters; the server generates one when absent.
 - body payload is capped to 1 MiB at decode layer.
 
 Behavior:
 
-- The handler responds with the accepted request payload for immediate client confirmation.
-- Execution then proceeds asynchronously through concurrent workers and SSE result events.
+- The handler writes the accepted request payload (including the effective `runId`) for immediate client confirmation, then executes the run concurrently within the same request. Results stream to subscribers over SSE as each request completes. A client disconnect cancels the run through the request context.
 
 ### GET /stream
 
@@ -133,10 +133,13 @@ Event payload fields:
 - `responseBody` truncated response body capture (10 KiB max).
 - `requestMethod` HTTP method of the request.
 - `requestUrl` URL of the request.
+- `runId` run correlation identifier (also returned by `POST /run`).
 
 Streaming semantics:
 
 - Event type is `result`.
+- The stream opens with a `retry: 3000` hint so EventSource clients reconnect promptly.
+- A `: keepalive` comment is emitted every 15 seconds on an idle stream so proxies do not drop the connection.
 - SSE writer flushes after each event.
 - Stream loop exits on client disconnect, channel close, or write failure.
 

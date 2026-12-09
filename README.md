@@ -2,23 +2,25 @@
 
 > A real-time terminal-first observability surface for HTTP behavior.
 
-![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat&logo=go)
+![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go)
 ![Web UI](https://img.shields.io/badge/Web-SolidJS%20%2B%20Vite-blue)
 ![Terminal UI](https://img.shields.io/badge/TUI-Bubble%20Tea-7C3AED)
 ![Streaming](https://img.shields.io/badge/Streaming-SSE-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
-Install latest release directly:
+Install the latest release directly:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/divijg19/Pulse/main/install.sh | bash
 ```
 
+*<sub>View <a href="install.sh">install.sh</a> to inspect</sub>*
+
 Pulse is a live, streaming API explorer for backend and infrastructure workflows.
 Instead of waiting for a batch to finish, you see request outcomes as they happen.
 The canonical experience is the native terminal UI; `pulse web` starts the browser WebUI when you want it.
 
-## Why Pulse? (The Philosophy)
+## Why Pulse?
 
 Most API tools answer one question: What did the server return?
 Pulse focuses on the operational question: What is the system doing right now?
@@ -44,7 +46,7 @@ Design principles:
 1. Set URL, method, and concurrency.
 2. Optionally configure headers and body.
 3. Run and watch each request stream in real time.
-4. Select any result and press Enter to inspect full response details.
+4. Select any result and press `Enter` to inspect full response details.
 5. Press `c` to mark a result, select another, and press `c` again to compare investigations (verdict, why, evidence, details).
 6. Press `w` to export all captured results to a timestamped JSON file in the current directory.
 
@@ -60,20 +62,22 @@ Design principles:
 | [internal/tui/COMPARE_WORKFLOW.md](internal/tui/COMPARE_WORKFLOW.md) | Compare UX: keybindings, lifecycle, persistence, preview behaviour |
 | [web/README.md](web/README.md) | Frontend-only development details |
 
-Every document answers exactly one question. No concept is explained
-in depth in more than one place. Read the doc whose question matches yours.
-
-The root README is product-level. Deep implementation details are centralized
+Every document answers exactly one question and no concept is explained in
+depth in more than one place; read the doc whose question matches yours. The
+root README stays product-level, with deep implementation details centralized
 in ARCHITECTURE.md.
 
 ## Quick Start
 
-### Option A: Install latest binary
+### Option A: Install the latest binary
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/divijg19/Pulse/main/install.sh | bash
 pulse
 ```
+
+The installer places `pulse` in `${XDG_BIN_HOME:-$HOME/.local/bin}` (never in a
+system path). Set `PULSE_INSTALL_DIR` to choose another directory.
 
 `pulse` opens the terminal UI. To start the browser WebUI instead:
 
@@ -81,11 +85,13 @@ pulse
 pulse web
 ```
 
+Check the installed version with `pulse version`.
+
 ### Option B: Build from source
 
 Prerequisites:
 
-- Go 1.25+
+- Go 1.26+
 - Bun
 
 ```bash
@@ -101,6 +107,13 @@ go build -o pulse ./cmd/pulse
 ./pulse
 ```
 
+Alternatively install with the Go toolchain (the module path is lowercase
+even though the project and repository are named Pulse):
+
+```bash
+go install github.com/divijg19/pulse/cmd/pulse@latest
+```
+
 Default WebUI address: http://localhost:8080
 
 ```bash
@@ -109,19 +122,22 @@ Default WebUI address: http://localhost:8080
 
 ### Option C: Run with Docker
 
-Build and run the container image (the frontend is built inside the image):
+Prebuilt images are published to GHCR by the release workflow:
 
 ```bash
-docker build -t pulse .
-docker run --rm -it pulse            # terminal UI
-docker run --rm -p 8080:8080 pulse web # browser WebUI on :8080
+docker run --rm -p 8080:8080 ghcr.io/divijg19/pulse        # browser WebUI on :8080
+docker run --rm -it ghcr.io/divijg19/pulse tui             # terminal UI
 ```
+
+The container's default command is `web`; pass `tui` (or any CLI argument) to
+override it. The image is not built from this repository's Dockerfile directly:
+GoReleaser supplies the prebuilt binary when publishing.
 
 ## Endpoints
 
-- GET /health
-- POST /run
-- GET /stream
+- `GET /health`
+- `POST /run`
+- `GET /stream`
 
 For full request/response schema, validation rules, and limits, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -151,11 +167,13 @@ curl -X POST http://localhost:8080/run \
 
 ## CI/CD
 
-- `main` CI builds the frontend and runs `gofmt`, `goimports`, `staticcheck`, `golangci-lint`, `go vet`, and the test suite (race + coverage).
-- `v*` tags trigger the Release workflow: a matrix job builds and publishes raw binaries with sha256 checksums to GitHub Releases, and GoReleaser (with its release step disabled) builds and pushes a versioned Docker image to GHCR.
-
-Check the installed version with `pulse version`.
+- `main` CI builds the frontend and runs `gofmt`, `goimports`, `staticcheck`,
+  `golangci-lint`, `go vet`, and the test suite (race + coverage).
+- `v*` tags (or manual dispatch) trigger the Release workflow: a matrix job
+  builds and publishes raw binaries with SHA-256 checksums to GitHub Releases,
+  and GoReleaser (with its release step disabled) builds and pushes a versioned
+  Docker image to GHCR.
 
 ## License
 
-MIT.
+Released under the [MIT License](LICENSE).

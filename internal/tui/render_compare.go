@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 var (
@@ -153,21 +153,21 @@ func renderCompareHeaders(ctx CompareContext) string {
 		{"ADDED HEADERS", func() string {
 			var sb strings.Builder
 			for _, e := range hdrs.Added {
-				sb.WriteString(fmt.Sprintf("  %s: %s\n", styleFieldName.Render(e.Name), e.Value))
+				fmt.Fprintf(&sb, "  %s: %s\n", styleFieldName.Render(e.Name), e.Value)
 			}
 			return sb.String()
 		}},
 		{"REMOVED HEADERS", func() string {
 			var sb strings.Builder
 			for _, e := range hdrs.Removed {
-				sb.WriteString(fmt.Sprintf("  %s: %s\n", styleFieldName.Render(e.Name), e.Value))
+				fmt.Fprintf(&sb, "  %s: %s\n", styleFieldName.Render(e.Name), e.Value)
 			}
 			return sb.String()
 		}},
 		{"CHANGED HEADERS", func() string {
 			var sb strings.Builder
 			for _, e := range hdrs.Changed {
-				sb.WriteString(fmt.Sprintf("  %s: %s → %s\n", styleFieldName.Render(e.Name), e.OldValue, e.NewValue))
+				fmt.Fprintf(&sb, "  %s: %s → %s\n", styleFieldName.Render(e.Name), e.OldValue, e.NewValue)
 			}
 			return sb.String()
 		}},
@@ -247,19 +247,19 @@ func withScrollHint(content string, offset, height int) string {
 
 func (m Model) renderRawResult(r model.Result) string {
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("  %s %s\n", styleFieldName.Render("Request:"), m.requestNumber(r)+" · "+requestTime(r)))
-	b.WriteString(fmt.Sprintf("  %s %d\n", styleFieldName.Render("Status:"), r.Status))
-	b.WriteString(fmt.Sprintf("  %s %s\n", styleFieldName.Render("Latency:"), formatDuration(r.Latency)))
-	b.WriteString(fmt.Sprintf("  %s %s\n", styleFieldName.Render("Method:"), r.RequestMethod))
-	b.WriteString(fmt.Sprintf("  %s %s\n", styleFieldName.Render("URL:"), r.RequestURL))
+	fmt.Fprintf(&b, "  %s %s\n", styleFieldName.Render("Request:"), m.requestNumber(r)+" · "+requestTime(r))
+	fmt.Fprintf(&b, "  %s %d\n", styleFieldName.Render("Status:"), r.Status)
+	fmt.Fprintf(&b, "  %s %s\n", styleFieldName.Render("Latency:"), formatDuration(r.Latency))
+	fmt.Fprintf(&b, "  %s %s\n", styleFieldName.Render("Method:"), r.RequestMethod)
+	fmt.Fprintf(&b, "  %s %s\n", styleFieldName.Render("URL:"), r.RequestURL)
 	if len(r.ResponseHeaders) > 0 {
-		b.WriteString(fmt.Sprintf("  %s\n", styleFieldName.Render("Headers:")))
+		fmt.Fprintf(&b, "  %s\n", styleFieldName.Render("Headers:"))
 		for k, v := range r.ResponseHeaders {
-			b.WriteString(fmt.Sprintf("    %s: %s\n", k, v))
+			fmt.Fprintf(&b, "    %s: %s\n", k, v)
 		}
 	}
 	if r.ResponseBody != "" {
-		b.WriteString(fmt.Sprintf("  %s\n", styleFieldName.Render("Body:")))
+		fmt.Fprintf(&b, "  %s\n", styleFieldName.Render("Body:"))
 		b.WriteString(indentBlock(r.ResponseBody))
 		b.WriteString("\n")
 	}
@@ -531,10 +531,10 @@ func renderDetailsSection(analysis *ComparisonAnalysis) string {
 	body := analysis.Body
 
 	if meta.URL.Changed {
-		b.WriteString(fmt.Sprintf("  %s\n    %s\n    %s\n",
+		fmt.Fprintf(&b, "  %s\n    %s\n    %s\n",
 			styleFieldName.Render("URL:"),
 			styleDiffWorse.Render(meta.URL.Old),
-			styleDiffBetter.Render(meta.URL.New)))
+			styleDiffBetter.Render(meta.URL.New))
 	}
 
 	if body.BaselineSize != body.CandidateSize || body.ChangedLines > 0 {

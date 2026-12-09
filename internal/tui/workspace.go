@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/divijg19/Pulse/internal/model"
+import "github.com/divijg19/pulse/internal/model"
 
 // ViewType identifies which presentation surface the Workspace shows for
 // the OBSERVE orientation.

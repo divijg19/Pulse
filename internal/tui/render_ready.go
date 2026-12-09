@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/divijg19/Pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/runconfig"
 )
 
 func (m Model) renderReady(region Region) string {
-	method := runconfig.AllowedMethods()[m.methodIndex]
+	method := allowedMethods[m.methodIndex]
 	url := m.urlInput.Value()
 	cc := m.concurrency()
 	payloadLabel := m.payloadSummary()

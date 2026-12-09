@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 func (m Model) renderResultList(region Region, identity string, emptyRunning string, rowFn func(result model.Result, index int, selected bool, width int) string) string {
@@ -134,6 +134,12 @@ func renderResultRow(line string, result model.Result, selected bool, width int)
 }
 
 func resultsEqual(a, b model.Result) bool {
+	// Prefer the receipt-assigned identity. Results constructed outside a live
+	// session (tests, references from older builds) have no ID and fall back to
+	// structural equality.
+	if a.ID != 0 && b.ID != 0 {
+		return a.ID == b.ID
+	}
 	return a.Status == b.Status &&
 		a.Latency == b.Latency &&
 		a.Error == b.Error &&

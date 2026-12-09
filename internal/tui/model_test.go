@@ -9,8 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/runconfig"
 )
 
 func TestMethodSelection(t *testing.T) {

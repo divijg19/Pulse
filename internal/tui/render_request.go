@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/divijg19/Pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/runconfig"
 )
 
 func (m Model) renderRequest(region Region) string {
@@ -26,7 +26,7 @@ func (m Model) renderRequestDomain(width int) string {
 	b.WriteString(domainHeader("Request", width, m.activeDomain == DomainRequest))
 	b.WriteString("\n")
 
-	methods := runconfig.AllowedMethods()
+	methods := allowedMethods
 	var methodLine string
 	for i, method := range methods {
 		sel := i == m.methodIndex
@@ -36,11 +36,11 @@ func (m Model) renderRequestDomain(width int) string {
 
 	methodActive := m.activeDomain == DomainRequest && m.requestField == reqFieldMethod
 	methodLabel := accentOrMuted("Method", methodActive)
-	b.WriteString(fmt.Sprintf(indentField+"%s\n"+indentNested+"%s\n", methodLabel, methodLine))
+	fmt.Fprintf(&b, indentField+"%s\n"+indentNested+"%s\n", methodLabel, methodLine)
 
 	urlActive := m.activeDomain == DomainRequest && m.requestField == reqFieldURL
 	urlLabel := accentOrMuted("URL", urlActive)
-	b.WriteString(fmt.Sprintf(indentField+"%s\n"+indentNested+"%s\n", urlLabel, m.urlInput.View()))
+	fmt.Fprintf(&b, indentField+"%s\n"+indentNested+"%s\n", urlLabel, m.urlInput.View())
 
 	errs := m.fieldErrors()
 	if urlErr, ok := errs["url"]; ok && urlActive {
@@ -59,7 +59,7 @@ func (m Model) renderExecDomain(width int) string {
 	ccText := strings.TrimSpace(m.concurrencyInput.View())
 	active := m.activeDomain == DomainExec
 	ccLabel := accentOrMuted(indentField+"Concurrency", active)
-	b.WriteString(fmt.Sprintf("%s: %s  (1-%d)\n", ccLabel, ccText, runconfig.MaxConcurrency))
+	fmt.Fprintf(&b, "%s: %s  (1-%d)\n", ccLabel, ccText, runconfig.MaxConcurrency)
 
 	ccValue, ccErr := strconv.Atoi(m.concurrencyInput.Value())
 	inlineConcurrencyFired := ccErr == nil && (ccValue < runconfig.MinConcurrency || ccValue > runconfig.MaxConcurrency)

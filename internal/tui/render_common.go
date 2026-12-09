@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 func formatDuration(duration time.Duration) string {
@@ -38,7 +38,7 @@ func renderKeyValueList(items []configItem) string {
 		if !item.Valid {
 			value = styleError.Render(value)
 		}
-		b.WriteString(fmt.Sprintf(indentField+"%s: %s\n", item.Identity, value))
+		fmt.Fprintf(&b, indentField+"%s: %s\n", item.Identity, value)
 	}
 	return strings.TrimSuffix(b.String(), "\n")
 }

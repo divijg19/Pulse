@@ -11,9 +11,10 @@ func (m Model) renderPayloadDomain(width int) string {
 	b.WriteString(domainHeader("Payload", width, m.activeDomain == DomainPayload))
 	b.WriteString("\n")
 
+	errs := m.fieldErrors()
+
 	m.renderHeaders(&b)
 
-	errs := m.fieldErrors()
 	if hdrErr, ok := errs["header"]; ok && m.activeDomain == DomainPayload && m.selectedHead != bodyFocus {
 		b.WriteString(indentNested + styleError.Render(hdrErr) + "\n")
 	}
@@ -22,7 +23,6 @@ func (m Model) renderPayloadDomain(width int) string {
 
 	m.renderBody(&b)
 
-	errs = m.fieldErrors()
 	if bodyErr, ok := errs["body"]; ok && m.selectedHead == bodyFocus {
 		b.WriteString(indentNested + styleError.Render(bodyErr) + "\n")
 	}

@@ -5,17 +5,18 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"github.com/divijg19/Pulse/internal/engine"
-	"github.com/divijg19/Pulse/internal/export"
-	"github.com/divijg19/Pulse/internal/metrics"
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/runconfig"
-	"github.com/divijg19/Pulse/internal/stream"
+	"github.com/divijg19/pulse/internal/engine"
+	"github.com/divijg19/pulse/internal/export"
+	"github.com/divijg19/pulse/internal/metrics"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/stream"
 )
 
 const (
@@ -35,6 +36,9 @@ const (
 )
 
 type mode int
+
+// allowedMethods is the immutable method list shared by every renderer.
+var allowedMethods = runconfig.AllowedMethods()
 
 const (
 	modeObserve mode = iota
@@ -196,6 +200,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case resultMsg:
 		following := m.isFollowingTail()
 		if len(m.results) < 10000 {
+			msg.Result.ID = nextResultID()
 			msg.Result.Sequence = len(m.results) + 1
 			m.results = append(m.results, msg.Result)
 		}
@@ -209,6 +214,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case eventErrorMsg:
 		m.elapsed = time.Since(m.startedAt)
 		m.running = false
+		if m.cancel != nil {
+			m.cancel()
+			m.cancel = nil
+		}
+		m.eventCh = nil
 		m.errMsg = "ERROR: " + strings.ToUpper(msg.Err)
 		return m, nil
 	case runFinishedMsg:
@@ -394,7 +404,7 @@ func (m Model) handleRequestDomainKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "right":
 		if m.requestField == reqFieldMethod {
-			methods := runconfig.AllowedMethods()
+			methods := allowedMethods
 			if m.methodIndex < len(methods)-1 {
 				m.methodIndex++
 			}
@@ -526,7 +536,7 @@ func (m Model) effectiveMethod(result model.Result) string {
 	if result.RequestMethod != "" {
 		return result.RequestMethod
 	}
-	return runconfig.AllowedMethods()[m.methodIndex]
+	return allowedMethods[m.methodIndex]
 }
 
 func (m Model) effectiveURL(result model.Result) string {
@@ -595,8 +605,8 @@ func (m Model) handleMark() (tea.Model, tea.Cmd) {
 	r := m.results[m.selected]
 	w := &m.workspace.compare
 
-	switch {
-	case w.State == CompareIdle:
+	switch w.State {
+	case CompareIdle:
 		if w.HasReference() {
 			w.Baseline = w.Reference
 			w.SelectCandidate(r)
@@ -607,7 +617,7 @@ func (m Model) handleMark() (tea.Model, tea.Cmd) {
 			m.workspace.mode = modeObserve
 			m.inspectBodyOffset = 0
 		}
-	case w.State == CompareBaselineMarked:
+	case CompareBaselineMarked:
 		if w.IsBaselineResult(r) {
 			w.Unmark()
 			m.workspace.mode = modeObserve
@@ -617,7 +627,7 @@ func (m Model) handleMark() (tea.Model, tea.Cmd) {
 			m.workspace.mode = modeCompare
 			m.inspectBodyOffset = 0
 		}
-	case w.State == CompareComparing:
+	case CompareComparing:
 		if w.IsBaselineResult(r) {
 			// c on the baseline clears the workspace (reference survives).
 			w.Clear()
@@ -739,7 +749,7 @@ func (m Model) startRun() (Model, tea.Cmd) {
 
 	req := model.RunRequest{
 		URL:         m.urlInput.Value(),
-		Method:      runconfig.AllowedMethods()[m.methodIndex],
+		Method:      allowedMethods[m.methodIndex],
 		Headers:     m.headerMap(),
 		Body:        m.bodyInput.Value(),
 		Concurrency: m.concurrency(),
@@ -799,7 +809,7 @@ func (m Model) startRun() (Model, tea.Cmd) {
 				}
 			}
 		}()
-		engine.ExecuteConcurrent(ctx, validated, hub)
+		engine.ExecuteConcurrent(ctx, validated, hub, "")
 	}()
 
 	return m, tea.Batch(waitForEvent(eventCh), tickCmd())
@@ -855,6 +865,13 @@ func (m Model) concurrency() int {
 
 func (m *Model) setConcurrency(value int) {
 	m.concurrencyInput.SetValue(strconv.Itoa(value))
+}
+
+var resultIDCounter atomic.Int64
+
+// nextResultID returns a process-unique identifier for a received result.
+func nextResultID() int64 {
+	return resultIDCounter.Add(1)
 }
 
 func (m Model) headerMap() map[string]string {

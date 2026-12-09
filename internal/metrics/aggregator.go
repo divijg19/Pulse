@@ -1,10 +1,10 @@
 package metrics
 
 import (
-	"sort"
+	"slices"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 type Summary struct {
@@ -26,34 +26,26 @@ func Compute(results []model.Result, elapsed time.Duration) Summary {
 		return summary
 	}
 
-	summary.MinLatency = results[0].Latency
-	sorted := make([]time.Duration, len(results))
+	latencies := make([]time.Duration, len(results))
 	var totalLatency time.Duration
 	for i, result := range results {
 		if result.Status >= 200 && result.Status < 400 {
 			summary.Successes++
 		}
 		totalLatency += result.Latency
-		if result.Latency > summary.MaxLatency {
-			summary.MaxLatency = result.Latency
-		}
-		if result.Latency < summary.MinLatency {
-			summary.MinLatency = result.Latency
-		}
-		sorted[i] = result.Latency
+		latencies[i] = result.Latency
 	}
 
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
-	n := len(sorted)
+	slices.Sort(latencies)
+	n := len(latencies)
+	summary.MinLatency = latencies[0]
+	summary.MaxLatency = latencies[n-1]
+
+	// Nearest-rank percentile.
 	p := func(percent int) time.Duration {
 		rank := (percent*n + 99) / 100
-		if rank > n {
-			rank = n
-		}
-		if rank < 1 {
-			rank = 1
-		}
-		return sorted[rank-1]
+		rank = min(max(rank, 1), n)
+		return latencies[rank-1]
 	}
 	summary.P50 = p(50)
 	summary.P90 = p(90)
