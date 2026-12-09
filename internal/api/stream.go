@@ -3,23 +3,33 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/runconfig"
-	"github.com/divijg19/Pulse/internal/stream"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/stream"
 )
-
-type StreamHandler struct {
-	Hub *stream.Hub
-}
 
 // streamClientBuffer sizes each SSE subscriber's event channel. A single run
 // emits at most runconfig.MaxConcurrency results, so this multiple leaves
 // headroom for overlapping runs and several concurrent subscribers before the
 // Hub's drop-on-full policy begins discarding events.
 const streamClientBuffer = runconfig.MaxConcurrency * 8
+
+// streamHeartbeatInterval is how often an idle stream emits a comment frame.
+// It keeps proxies and load balancers from treating the connection as dead.
+// It is a variable so tests can shorten it.
+var streamHeartbeatInterval = 15 * time.Second
+
+// streamRetryHint tells EventSource clients how long to wait before
+// reconnecting after a dropped stream.
+const streamRetryHint = "retry: 3000\n\n"
+
+type StreamHandler struct {
+	Hub *stream.Hub
+}
 
 func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
@@ -32,7 +42,8 @@ func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
+	// "Connection: keep-alive" is deliberately omitted: it is forbidden in
+	// HTTP/2 and redundant in HTTP/1.1.
 
 	// Buffer well beyond a single run's event volume so overlapping runs and
 	// multiple subscribers don't immediately overflow and lose results. The
@@ -42,6 +53,14 @@ func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Hub.Add(clientChan)
 	defer h.Hub.Remove(clientChan)
 
+	if _, err := fmt.Fprint(w, streamRetryHint); err != nil {
+		return
+	}
+	flusher.Flush()
+
+	heartbeat := time.NewTicker(streamHeartbeatInterval)
+	defer heartbeat.Stop()
+
 	for {
 		select {
 		case event, ok := <-clientChan:
@@ -50,12 +69,15 @@ func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			jsonData, err := json.Marshal(event.Data)
 			if err != nil {
+				slog.Warn("dropping unencodable stream event", "type", event.Type, "error", err)
 				continue
 			}
-			if _, err := fmt.Fprintf(w, "event: %s\n", event.Type); err != nil {
+			if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, jsonData); err != nil {
 				return
 			}
-			if _, err := fmt.Fprintf(w, "data: %s\n\n", jsonData); err != nil {
+			flusher.Flush()
+		case <-heartbeat.C:
+			if _, err := fmt.Fprint(w, ": keepalive\n\n"); err != nil {
 				return
 			}
 			flusher.Flush()

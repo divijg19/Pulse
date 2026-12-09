@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 func (m Model) renderInspectSummary(result model.Result, method, reqURL string) string {
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("%s %s", renderMethod(method), reqURL))
+	fmt.Fprintf(&b, "%s %s", renderMethod(method), reqURL)
 	b.WriteString("\n")
 	b.WriteString(renderStatusBadge(result))
 	b.WriteString("\n")

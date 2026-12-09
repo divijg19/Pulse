@@ -1,9 +1,10 @@
 package runconfig
 
 import (
+	"strings"
 	"testing"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 func TestValidateNormalizesRequest(t *testing.T) {
@@ -34,6 +35,7 @@ func TestValidateRejectsInvalidRequests(t *testing.T) {
 		{URL: "https://example.com", Method: "TRACE", Concurrency: 1},
 		{URL: "https://example.com", Method: "GET", Concurrency: 0},
 		{URL: "https://example.com", Method: "GET", Concurrency: 101},
+		{URL: "https://example.com", Method: "GET", Concurrency: 1, RunID: strings.Repeat("x", 65)},
 	}
 
 	for _, test := range tests {

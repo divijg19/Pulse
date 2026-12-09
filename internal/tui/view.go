@@ -6,9 +6,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/divijg19/Pulse/internal/metrics"
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/runconfig"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/divijg19/pulse/internal/metrics"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 const (
@@ -128,40 +128,14 @@ func (m Model) requestActions() []Action {
 }
 
 // stripANSI removes ANSI escape sequences from a string.
-//
-// It consumes both CSI sequences (ESC [ ... <final byte 0x40-0x7E>) and OSC
-// sequences (ESC ] ... <final byte>), so rendered lipgloss output can be
-// measured or truncated by its visible width without the escape bytes being
-// counted as characters.
 func stripANSI(s string) string {
-	var out strings.Builder
-	out.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] != '\x1b' {
-			out.WriteByte(s[i])
-			continue
-		}
-		// ESC [ or ESC ]: a CSI/OSC sequence terminated by a final byte in the
-		// range 0x40-0x7E.
-		if i+1 < len(s) && (s[i+1] == '[' || s[i+1] == ']') {
-			i += 2
-			for i < len(s) && (s[i] < 0x40 || s[i] > 0x7e) {
-				i++
-			}
-			continue
-		}
-		// Bare ESC: skip it and the following byte.
-		if i+1 < len(s) {
-			i++
-		}
-	}
-	return out.String()
+	return ansi.Strip(s)
 }
 
 func (m Model) Configuration() []configItem {
 	ps := m.payloadSummary()
 	items := []configItem{
-		{"Method", runconfig.AllowedMethods()[m.methodIndex], true},
+		{"Method", allowedMethods[m.methodIndex], true},
 		{"URL", m.urlInput.Value(), m.urlInput.Value() != ""},
 		{"CC", strings.TrimSpace(m.concurrencyInput.Value()), true},
 	}
@@ -600,12 +574,11 @@ func truncate(value string, width int) string {
 		return ""
 	}
 	value = strings.ReplaceAll(value, "\n", " ")
-	runes := []rune(value)
-	if len(runes) <= width {
+	if ansi.StringWidth(value) <= width {
 		return value
 	}
-	if width <= 1 {
-		return string(runes[:width])
+	if width == 1 {
+		return ansi.Truncate(value, 1, "")
 	}
-	return string(runes[:width-1]) + "…"
+	return ansi.Truncate(value, width, "…")
 }

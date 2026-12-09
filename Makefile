@@ -1,5 +1,8 @@
-.PHONY: test vet lint race tidy fmt build cert audit-render \
-        audit-todo audit-deadcode doc-freshness arch-cert
+.PHONY: test vet lint race tidy fmt imports build web-build web-check \
+        audit-render audit-todo audit-deadcode doc-freshness arch-cert \
+        compilation quick cert
+
+GOLANGCI ?= golangci-lint
 
 # ============================================================================
 # Standard Go gates
@@ -7,12 +10,15 @@
 
 fmt:
 	@echo "[fmt] Checking gofmt..."
-	@gofmt -l internal/ cmd/ scripts/ | grep . && echo "FAIL: gofmt" && exit 1 || echo "PASS"
+	@out="$$(gofmt -l internal/ cmd/ scripts/)"; \
+	if [ -n "$$out" ]; then echo "FAIL: gofmt"; echo "$$out"; exit 1; fi; \
+	echo "PASS"
 
 imports:
 	@echo "[imports] Checking goimports..."
-	@go run golang.org/x/tools/cmd/goimports@latest -l internal/ cmd/ scripts/ \
-		| grep . && echo "FAIL: goimports" && exit 1 || echo "PASS"
+	@out="$$(goimports -l internal/ cmd/ scripts/)"; \
+	if [ -n "$$out" ]; then echo "FAIL: goimports"; echo "$$out"; exit 1; fi; \
+	echo "PASS"
 
 vet:
 	@echo "[vet] Running go vet..."
@@ -22,7 +28,7 @@ lint:
 	@echo "[lint] Running staticcheck..."
 	@staticcheck ./... && echo "PASS" || (echo "FAIL" && exit 1)
 	@echo "[lint] Running golangci-lint..."
-	@golangci-lint run ./... && echo "PASS" || (echo "FAIL" && exit 1)
+	@$(GOLANGCI) run ./... && echo "PASS" || (echo "FAIL" && exit 1)
 
 test:
 	@echo "[test] Running tests..."
@@ -30,7 +36,7 @@ test:
 
 race:
 	@echo "[race] Running race detector..."
-	@go test -race ./internal/tui/... && echo "PASS" || (echo "FAIL" && exit 1)
+	@go test -race ./... && echo "PASS" || (echo "FAIL" && exit 1)
 
 tidy:
 	@echo "[tidy] Running go mod tidy..."
@@ -41,12 +47,24 @@ build:
 	@go build ./... && echo "PASS" || (echo "FAIL" && exit 1)
 
 # ============================================================================
+# Frontend gates
+# ============================================================================
+
+web-build:
+	@echo "[web] Building frontend..."
+	@cd web && bun install --frozen-lockfile && bun run build && echo "PASS"
+
+web-check:
+	@echo "[web] Checking frontend..."
+	@cd web && bun run check && echo "PASS"
+
+# ============================================================================
 # Architectural certification gates
 # ============================================================================
 
 audit-render:
 	@echo "[arch] Render purity audit..."
-	@if grep -qn '\.SetWidth\|\.SetHeight\|\.Width =\|\.Height =\|\.Focus()\|\.Blur()\|\.SetValue' internal/tui/render_*.go; then \
+	@if grep -Eq '\.SetWidth|\.SetHeight|\.Width =|\.Height =|\.Focus\(\)|\.Blur\(\)|\.SetValue' internal/tui/render_*.go; then \
 		echo "  FAIL: render mutation detected"; \
 		exit 1; \
 	else \
@@ -64,9 +82,10 @@ audit-todo:
 
 audit-deadcode:
 	@echo "[arch] Dead code audit..."
-	@if staticcheck ./... 2>&1 | grep -q U1000; then \
+	@out="$$(staticcheck ./... 2>&1)"; \
+	if printf '%s' "$$out" | grep -q U1000; then \
 		echo "  FAIL: unused code found"; \
-		staticcheck ./... 2>&1 | grep U1000; \
+		printf '%s\n' "$$out" | grep U1000; \
 		exit 1; \
 	else \
 		echo "  PASS: no dead code"; \
@@ -89,7 +108,7 @@ doc-freshness:
 # Certification suite
 # ============================================================================
 
-compilation: fmt vet build tidy
+compilation: fmt imports vet build tidy
 	@echo "[compilation] All compilation gates PASS"
 
 quick: test lint

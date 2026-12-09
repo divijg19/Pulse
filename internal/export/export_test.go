@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 func TestExport_WritesFile(t *testing.T) {
@@ -62,5 +62,30 @@ func TestExport_WritesFile(t *testing.T) {
 func TestExport_EmptyResults(t *testing.T) {
 	if _, err := Export(nil, t.TempDir()); err == nil {
 		t.Fatal("Export should fail on empty results")
+	}
+}
+
+func TestExport_UniqueNamesAndPermissions(t *testing.T) {
+	dir := t.TempDir()
+	results := []model.Result{{Status: 200, RequestURL: "https://example.com"}}
+
+	first, err := Export(results, dir)
+	if err != nil {
+		t.Fatalf("first export: %v", err)
+	}
+	second, err := Export(results, dir)
+	if err != nil {
+		t.Fatalf("second export: %v", err)
+	}
+	if first == second {
+		t.Fatalf("second export overwrote the first: %q", first)
+	}
+
+	info, err := os.Stat(second)
+	if err != nil {
+		t.Fatalf("stat exported file: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("exported file permissions = %o, want 600", perm)
 	}
 }

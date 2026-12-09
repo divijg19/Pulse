@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 type AuditSurface struct {

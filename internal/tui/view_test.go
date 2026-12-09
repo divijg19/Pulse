@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/runconfig"
 )
 
 func contains(t *testing.T, s, substr string) bool {

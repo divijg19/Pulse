@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 // promotedHeaderKeys are the headers surfaced prominently in the summary and

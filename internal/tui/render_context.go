@@ -3,8 +3,6 @@ package tui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/divijg19/Pulse/internal/runconfig"
 )
 
 func (m Model) renderContextRegion(region Region) string {
@@ -63,9 +61,9 @@ func (m Model) renderObserveContext(region Region) string {
 	var b strings.Builder
 	b.WriteString(accentOrMuted("Selection", true))
 	b.WriteString(gapSection)
-	b.WriteString(fmt.Sprintf(indentField+"%s %s\n", method, truncateURL(reqURL, region.Width-contextRowWidth)))
-	b.WriteString(fmt.Sprintf(indentField+"%s\n", renderStatusBadge(result)))
-	b.WriteString(fmt.Sprintf(indentField+"Latency: %s\n", formatDuration(result.Latency)))
+	fmt.Fprintf(&b, indentField+"%s %s\n", method, truncateURL(reqURL, region.Width-contextRowWidth))
+	fmt.Fprintf(&b, indentField+"%s\n", renderStatusBadge(result))
+	fmt.Fprintf(&b, indentField+"Latency: %s\n", formatDuration(result.Latency))
 	return regionStyle(region).Render(b.String())
 }
 
@@ -73,10 +71,10 @@ func (m Model) renderInspectContext(region Region) string {
 	var b strings.Builder
 	b.WriteString(accentOrMuted("Run Metrics", false))
 	b.WriteString(gapSection)
-	b.WriteString(fmt.Sprintf(indentField+"Duration: %s\n", formatDuration(m.elapsed)))
-	b.WriteString(fmt.Sprintf(indentField+"Requests: %d\n", len(m.results)))
+	fmt.Fprintf(&b, indentField+"Duration: %s\n", formatDuration(m.elapsed))
+	fmt.Fprintf(&b, indentField+"Requests: %d\n", len(m.results))
 	if metrics := m.metricsString(); metrics != "" {
-		b.WriteString(fmt.Sprintf(indentField+"%s\n", metrics))
+		fmt.Fprintf(&b, indentField+"%s\n", metrics)
 	}
 	return regionStyle(region).Render(b.String())
 }
@@ -85,9 +83,9 @@ func (m Model) renderRequestContext(region Region) string {
 	var b strings.Builder
 	b.WriteString(accentOrMuted("Configuration", false))
 	b.WriteString(gapSection)
-	b.WriteString(fmt.Sprintf(indentField+"Method: %s\n", runconfig.AllowedMethods()[m.methodIndex]))
-	b.WriteString(fmt.Sprintf(indentField+"URL: %s\n", truncateURL(m.urlInput.Value(), region.Width-contextURLWidth)))
-	b.WriteString(fmt.Sprintf(indentField+"CC: %d\n", m.concurrency()))
-	b.WriteString(fmt.Sprintf(indentField+"Payload: %s\n", m.payloadSummary()))
+	fmt.Fprintf(&b, indentField+"Method: %s\n", allowedMethods[m.methodIndex])
+	fmt.Fprintf(&b, indentField+"URL: %s\n", truncateURL(m.urlInput.Value(), region.Width-contextURLWidth))
+	fmt.Fprintf(&b, indentField+"CC: %d\n", m.concurrency())
+	fmt.Fprintf(&b, indentField+"Payload: %s\n", m.payloadSummary())
 	return regionStyle(region).Render(b.String())
 }

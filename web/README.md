@@ -26,8 +26,11 @@ Available commands:
 - `bun run dev`: start Vite dev server.
 - `bun run build`: type-check and build production bundle.
 - `bun run preview`: preview built bundle locally.
-- `bun run lint`: run Biome checks with write mode.
+- `bun run check`: non-mutating Biome check plus TypeScript type-check.
+- `bun run lint`: non-mutating Biome check.
+- `bun run lint:fix`: Biome check with write mode.
 - `bun run format`: run Biome formatting.
+- `bun run typecheck`: run TypeScript only.
 
 ## Frontend Behavior Contract
 

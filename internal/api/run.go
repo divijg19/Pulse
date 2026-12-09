@@ -3,14 +3,17 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
+	"sync/atomic"
+	"time"
 
-	"github.com/divijg19/Pulse/internal/engine"
-	"github.com/divijg19/Pulse/internal/model"
-	"github.com/divijg19/Pulse/internal/runconfig"
-	"github.com/divijg19/Pulse/internal/stream"
+	"github.com/divijg19/pulse/internal/engine"
+	"github.com/divijg19/pulse/internal/model"
+	"github.com/divijg19/pulse/internal/runconfig"
+	"github.com/divijg19/pulse/internal/stream"
 )
 
 type RunHandler struct {
@@ -21,7 +24,8 @@ const maxRunRequestBodyBytes = 1 << 20
 
 func (h *RunHandler) HandleRun(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -34,32 +38,52 @@ func (h *RunHandler) HandleRun(w http.ResponseWriter, r *http.Request) {
 	if err := decoder.Decode(&req); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			http.Error(w, "Request body too large", http.StatusRequestEntityTooLarge)
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
 			return
 		}
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
+
 	validatedReq, err := runconfig.Validate(req)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if validatedReq.RunID == "" {
+		validatedReq.RunID = newRunID()
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
 	if err := json.NewEncoder(w).Encode(validatedReq); err != nil {
-		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+		slog.Error("encoding run response", "error", err)
 		return
 	}
 
-	log.Printf("Received run request: url=%s method=%s concurrency=%d", validatedReq.URL, validatedReq.Method, validatedReq.Concurrency)
+	slog.Info("run started",
+		"runId", validatedReq.RunID,
+		"url", validatedReq.URL,
+		"method", validatedReq.Method,
+		"concurrency", validatedReq.Concurrency,
+	)
+	// Execution stays tied to the request context: a client disconnect
+	// cancels the in-flight upstream requests.
+	engine.ExecuteConcurrent(r.Context(), validatedReq, h.Hub, validatedReq.RunID)
+	slog.Info("run finished",
+		"runId", validatedReq.RunID,
+		"url", validatedReq.URL,
+		"method", validatedReq.Method,
+		"concurrency", validatedReq.Concurrency,
+	)
+}
 
-	engine.ExecuteConcurrent(r.Context(), validatedReq, h.Hub)
-	log.Printf("Finished executing %d requests to %s with method %s", validatedReq.Concurrency, validatedReq.URL, validatedReq.Method)
+var runCounter atomic.Uint64
+
+// newRunID returns a process-unique identifier for a run.
+func newRunID() string {
+	return fmt.Sprintf("%d-%d", time.Now().UnixNano(), runCounter.Add(1))
 }

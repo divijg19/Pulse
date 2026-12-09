@@ -33,12 +33,12 @@ jobs:
             suffix: mac-arm64
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: "1.27.x"
           check-latest: true
 
       - name: Setup Bun
@@ -60,7 +60,7 @@ jobs:
         run: |
           FILE_NAME="pulse-${VERSION}-${{ matrix.suffix }}"
           COMMIT=$(git rev-parse --short HEAD)
-          go build -ldflags="-s -w -X github.com/divijg19/Pulse/internal/version.Version=${VERSION} -X github.com/divijg19/Pulse/internal/version.Commit=${COMMIT}" -o $FILE_NAME ./cmd/pulse
+          go build -ldflags="-s -w -X github.com/divijg19/pulse/internal/version.Version=${VERSION} -X github.com/divijg19/pulse/internal/version.Commit=${COMMIT}" -o $FILE_NAME ./cmd/pulse
           echo "FILE_NAME=$FILE_NAME" >> $GITHUB_ENV
 
       - name: Generate checksum
@@ -68,7 +68,7 @@ jobs:
 
       - name: Upload release asset
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           # Label the release exactly with the tag version (no project prefix)
           name: ${{ github.ref_name }}
@@ -86,14 +86,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: "1.27.x"
           check-latest: true
 
       - name: Setup Bun
@@ -102,17 +102,17 @@ jobs:
           bun-version: latest
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run GoReleaser (Docker Publish Only)
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"

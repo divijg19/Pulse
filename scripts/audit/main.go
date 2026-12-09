@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/divijg19/Pulse/internal/tui"
+	"github.com/divijg19/pulse/internal/tui"
 )
 
 func main() {

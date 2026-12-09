@@ -2,10 +2,11 @@ package tui
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 type FlagSeverity int
@@ -299,19 +300,19 @@ func generateFlags(meta MetadataDelta, hdrs HeaderDelta, body BodyAnalysis) []Fl
 			flags = append(flags, Flag{
 				Severity: FlagRegression,
 				Field:    "status",
-				Message:  "Status regressed from " + itoa(meta.Status.Old) + " to " + itoa(meta.Status.New),
+				Message:  "Status regressed from " + strconv.Itoa(meta.Status.Old) + " to " + strconv.Itoa(meta.Status.New),
 			})
 		case isErrorClass(oldClass) && !isErrorClass(newClass):
 			flags = append(flags, Flag{
 				Severity: FlagImprovement,
 				Field:    "status",
-				Message:  "Status improved from " + itoa(meta.Status.Old) + " to " + itoa(meta.Status.New),
+				Message:  "Status improved from " + strconv.Itoa(meta.Status.Old) + " to " + strconv.Itoa(meta.Status.New),
 			})
 		default:
 			flags = append(flags, Flag{
 				Severity: FlagInfo,
 				Field:    "status",
-				Message:  "Status changed from " + itoa(meta.Status.Old) + " to " + itoa(meta.Status.New),
+				Message:  "Status changed from " + strconv.Itoa(meta.Status.Old) + " to " + strconv.Itoa(meta.Status.New),
 			})
 		}
 	}
@@ -360,7 +361,7 @@ func generateFlags(meta MetadataDelta, hdrs HeaderDelta, body BodyAnalysis) []Fl
 		flags = append(flags, Flag{
 			Severity: FlagInfo,
 			Field:    "headers",
-			Message:  itoa(count) + " header(s) differ",
+			Message:  strconv.Itoa(count) + " header(s) differ",
 		})
 	}
 
@@ -368,31 +369,9 @@ func generateFlags(meta MetadataDelta, hdrs HeaderDelta, body BodyAnalysis) []Fl
 		flags = append(flags, Flag{
 			Severity: FlagInfo,
 			Field:    "body",
-			Message:  "Body changed (" + itoa(body.BaselineSize) + " bytes -> " + itoa(body.CandidateSize) + " bytes, " + itoa(body.ChangedLines) + " line(s) differ)",
+			Message:  "Body changed (" + strconv.Itoa(body.BaselineSize) + " bytes -> " + strconv.Itoa(body.CandidateSize) + " bytes, " + strconv.Itoa(body.ChangedLines) + " line(s) differ)",
 		})
 	}
 
 	return flags
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
 }

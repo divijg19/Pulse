@@ -87,6 +87,37 @@ func TestPanicRecovery(t *testing.T) {
 
 func testStaticFS() fstest.MapFS {
 	return fstest.MapFS{
-		"index.html": {Data: []byte("<html></html>")},
+		"index.html":    {Data: []byte("<html></html>")},
+		"assets/app.js": {Data: []byte("console.log('pulse')")},
 	}
+}
+
+func TestStaticAssetCaching(t *testing.T) {
+	handler := NewHandler(testStaticFS())
+
+	t.Run("hashed assets are immutable", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/assets/app.js", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d", rec.Code)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+			t.Fatalf("Cache-Control = %q", got)
+		}
+		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Fatalf("X-Content-Type-Options = %q", got)
+		}
+	})
+
+	t.Run("entry documents are revalidated", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+			t.Fatalf("Cache-Control = %q", got)
+		}
+	})
 }

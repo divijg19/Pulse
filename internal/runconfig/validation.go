@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/divijg19/Pulse/internal/model"
+	"github.com/divijg19/pulse/internal/model"
 )
 
 const (
@@ -63,6 +63,10 @@ func Validate(req model.RunRequest) (model.RunRequest, error) {
 
 	if req.Headers == nil {
 		req.Headers = map[string]string{}
+	}
+
+	if len(req.RunID) > 64 {
+		return model.RunRequest{}, errors.New("runId must be at most 64 characters")
 	}
 
 	return req, nil
