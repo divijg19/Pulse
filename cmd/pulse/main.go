@@ -83,7 +83,7 @@ func runWeb(args []string) error {
 		return fmt.Errorf("listen on %s: %w", *addr, err)
 	}
 
-	fmt.Printf("Pulse WebUI running at %s\n", displayURL(listener.Addr().String()))
+	fmt.Printf("pulse web running at %s\n", displayURL(listener.Addr().String()))
 
 	srv := server.New(server.Options{Addr: *addr, StaticFS: subFS})
 	return serveUntilSignal(srv, listener)
@@ -132,7 +132,7 @@ func displayURL(addr string) string {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintf(w, `Pulse %s
+	fmt.Fprintf(w, `pulse %s
 
 Usage:
   pulse                 Start the canonical terminal UI

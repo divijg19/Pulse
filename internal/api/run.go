@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"sync/atomic"
 	"time"
 
@@ -66,7 +67,7 @@ func (h *RunHandler) HandleRun(w http.ResponseWriter, r *http.Request) {
 
 	slog.Info("run started",
 		"runId", validatedReq.RunID,
-		"url", validatedReq.URL,
+		"url", redactURL(validatedReq.URL),
 		"method", validatedReq.Method,
 		"concurrency", validatedReq.Concurrency,
 	)
@@ -75,7 +76,7 @@ func (h *RunHandler) HandleRun(w http.ResponseWriter, r *http.Request) {
 	engine.ExecuteConcurrent(r.Context(), validatedReq, h.Hub, validatedReq.RunID)
 	slog.Info("run finished",
 		"runId", validatedReq.RunID,
-		"url", validatedReq.URL,
+		"url", redactURL(validatedReq.URL),
 		"method", validatedReq.Method,
 		"concurrency", validatedReq.Concurrency,
 	)
@@ -86,4 +87,17 @@ var runCounter atomic.Uint64
 // newRunID returns a process-unique identifier for a run.
 func newRunID() string {
 	return fmt.Sprintf("%d-%d", time.Now().UnixNano(), runCounter.Add(1))
+}
+
+// redactURL removes credentials, query parameters, and fragments before a URL
+// is written to logs. The path remains useful for debugging.
+func redactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "<invalid-url>"
+	}
+	u.User = nil
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
 }

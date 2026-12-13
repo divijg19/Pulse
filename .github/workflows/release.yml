@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FILE_NAME: ""
+      CGO_ENABLED: "0"
     strategy:
       matrix:
         include:
@@ -60,7 +61,7 @@ jobs:
         run: |
           FILE_NAME="pulse-${VERSION}-${{ matrix.suffix }}"
           COMMIT=$(git rev-parse --short HEAD)
-          go build -ldflags="-s -w -X github.com/divijg19/pulse/internal/version.Version=${VERSION} -X github.com/divijg19/pulse/internal/version.Commit=${COMMIT}" -o $FILE_NAME ./cmd/pulse
+          go build -trimpath -ldflags="-s -w -X github.com/divijg19/pulse/internal/version.Version=${VERSION} -X github.com/divijg19/pulse/internal/version.Commit=${COMMIT}" -o "$FILE_NAME" ./cmd/pulse
           echo "FILE_NAME=$FILE_NAME" >> $GITHUB_ENV
 
       - name: Generate checksum
@@ -77,6 +78,7 @@ jobs:
             ${{ env.FILE_NAME }}
             ${{ env.FILE_NAME }}.sha256
           append_body: true
+          generate_release_notes: ${{ matrix.os == 'linux' && matrix.arch == 'amd64' }}
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

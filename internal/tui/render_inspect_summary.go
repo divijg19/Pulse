@@ -23,6 +23,10 @@ func (m Model) renderInspectSummary(result model.Result, method, reqURL string) 
 		b.WriteString(renderMetadata("Content-Length", cl))
 		b.WriteString("\n")
 	}
+	if result.ResponseTruncated {
+		b.WriteString(renderMetadata("Body", "truncated"))
+		b.WriteString("\n")
+	}
 	if ce := result.ResponseHeaders["Content-Encoding"]; ce != "" {
 		b.WriteString(renderMetadata("Encoding", ce))
 		b.WriteString("\n")

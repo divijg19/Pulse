@@ -2,14 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "v*" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "v*" ]
 
 jobs:
   build-and-test:
     name: Build, Test, and Verify Embed
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: [ "1.26.x", "1.27.x" ]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -17,8 +21,8 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          # Latest Go, floating patch release; go.mod keeps the minimum version.
-          go-version: "1.27.x"
+          # Test both the declared minimum (go.mod) and the latest release line.
+          go-version: ${{ matrix.go-version }}
           check-latest: true
 
       - name: Setup Bun
@@ -46,7 +50,7 @@ jobs:
         run: go tool cover -func=coverage.out
 
       - name: Build backend (verify embed)
-        run: go build -v ./cmd/pulse
+        run: CGO_ENABLED=0 go build -trimpath -v -o /tmp/pulse ./cmd/pulse
 
   lint:
     name: Lint and Format
@@ -68,6 +72,12 @@ jobs:
             echo "gofmt issues in:"; echo "$out"; exit 1
           fi
 
+      - name: Check module files are tidy
+        run: go mod tidy -diff
+
+      - name: Check installer syntax
+        run: bash -n install.sh
+
       - name: Check goimports
         run: |
           out=$(go run golang.org/x/tools/cmd/goimports@latest -l internal/ cmd/ scripts/)
@@ -83,3 +93,13 @@ jobs:
         # toolchain (the prebuilt action binary may be built with an older Go
         # and refuse to lint a module targeting a newer Go).
         run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run
+
+      - name: Check binary and release naming
+        run: make audit-naming
+
+      - name: Check GoReleaser configuration
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: check

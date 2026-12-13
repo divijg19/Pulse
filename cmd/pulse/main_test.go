@@ -23,6 +23,21 @@ func TestRunVersion(t *testing.T) {
 	}
 }
 
+func TestRunHelpUsesLowercaseInvocation(t *testing.T) {
+	out := captureStdout(t, func() {
+		if err := run([]string{"help"}); err != nil {
+			t.Fatalf("run help returned error: %v", err)
+		}
+	})
+
+	if !strings.HasPrefix(out, "pulse ") {
+		t.Fatalf("help output must start with the lowercase invocation: %q", out)
+	}
+	if strings.Contains(out, "Pulse ") {
+		t.Fatalf("help output contains an uppercase invocation: %q", out)
+	}
+}
+
 func TestRunWebRejectsUnknownOption(t *testing.T) {
 	if err := runWeb([]string{"--bogus"}); err == nil {
 		t.Fatal("expected an error for an unknown web option")

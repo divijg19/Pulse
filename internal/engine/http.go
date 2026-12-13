@@ -57,27 +57,33 @@ func ExecuteSingle(ctx context.Context, cli *http.Client, url string, method str
 	// Drain response body for TCP connection reuse; errors are benign.
 	defer func() { _, _ = io.Copy(io.Discard, resp.Body) }()
 
-	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodyBytes))
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodyBytes+1))
+	truncated := int64(len(bodyBytes)) > maxResponseBodyBytes
+	if truncated {
+		bodyBytes = bodyBytes[:maxResponseBodyBytes]
+	}
 	if err != nil {
 		return model.Result{
-			Status:          resp.StatusCode,
-			Latency:         time.Since(start),
-			Timestamp:       start,
-			Error:           err.Error(),
-			ResponseHeaders: flattenHeaders(resp.Header),
-			RequestMethod:   method,
-			RequestURL:      url,
+			Status:            resp.StatusCode,
+			Latency:           time.Since(start),
+			Timestamp:         start,
+			Error:             err.Error(),
+			ResponseHeaders:   flattenHeaders(resp.Header),
+			ResponseTruncated: truncated,
+			RequestMethod:     method,
+			RequestURL:        url,
 		}
 	}
 
 	return model.Result{
-		Status:          resp.StatusCode,
-		Latency:         time.Since(start),
-		Timestamp:       start,
-		ResponseHeaders: flattenHeaders(resp.Header),
-		ResponseBody:    string(bodyBytes),
-		RequestMethod:   method,
-		RequestURL:      url,
+		Status:            resp.StatusCode,
+		Latency:           time.Since(start),
+		Timestamp:         start,
+		ResponseHeaders:   flattenHeaders(resp.Header),
+		ResponseBody:      string(bodyBytes),
+		ResponseTruncated: truncated,
+		RequestMethod:     method,
+		RequestURL:        url,
 	}
 }
 

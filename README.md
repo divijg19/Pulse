@@ -20,6 +20,9 @@ Pulse is a live, streaming API explorer for backend and infrastructure workflows
 Instead of waiting for a batch to finish, you see request outcomes as they happen.
 The canonical experience is the native terminal UI; `pulse web` starts the browser WebUI when you want it.
 
+`Pulse` is the product name. The executable, Go module, container image, and
+release artifacts are all lowercase `pulse`.
+
 ## Why Pulse?
 
 Most API tools answer one question: What did the server return?
@@ -167,8 +170,9 @@ curl -X POST http://localhost:8080/run \
 
 ## CI/CD
 
-- `main` CI builds the frontend and runs `gofmt`, `goimports`, `staticcheck`,
-  `golangci-lint`, `go vet`, and the test suite (race + coverage).
+- `main` and `v*` branches run CI: it builds the frontend and runs `gofmt`,
+  `goimports`, `staticcheck`, `golangci-lint`, `go vet`, and the test suite
+  (race + coverage) on Go 1.26 and 1.27.
 - `v*` tags (or manual dispatch) trigger the Release workflow: a matrix job
   builds and publishes raw binaries with SHA-256 checksums to GitHub Releases,
   and GoReleaser (with its release step disabled) builds and pushes a versioned

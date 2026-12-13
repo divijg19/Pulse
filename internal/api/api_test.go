@@ -18,6 +18,16 @@ type flushRecorder struct {
 
 func (f *flushRecorder) Flush() {}
 
+func TestRedactURL(t *testing.T) {
+	got := redactURL("https://user:pass@example.com/run?token=secret#result")
+	if want := "https://example.com/run"; got != want {
+		t.Fatalf("redactURL = %q, want %q", got, want)
+	}
+	if got := redactURL("://bad"); got != "<invalid-url>" {
+		t.Fatalf("redactURL(invalid) = %q", got)
+	}
+}
+
 func TestHandleRun_MethodNotAllowed(t *testing.T) {
 	hub := stream.NewHub()
 	handler := &RunHandler{Hub: hub}

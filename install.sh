@@ -24,6 +24,7 @@ fi
 
 os="$(uname -s | tr '[:upper:]' '[:lower:]')"
 arch_raw="$(uname -m)"
+exe_suffix=""
 
 case "$arch_raw" in
   x86_64|amd64)
@@ -59,6 +60,7 @@ case "$os" in
       exit 1
     fi
     suffix="windows-amd64.exe"
+    exe_suffix=".exe"
     ;;
   *)
     echo "error: unsupported operating system: ${os}" >&2
@@ -107,7 +109,7 @@ fi
 # Always install per-user: Pulse is a personal tool, never a system package.
 # XDG_BIN_HOME is honoured when set; PULSE_INSTALL_DIR overrides everything.
 target_dir="${PULSE_INSTALL_DIR:-${XDG_BIN_HOME:-${HOME}/.local/bin}}"
-target_path="${target_dir}/pulse"
+target_path="${target_dir}/pulse${exe_suffix}"
 
 mkdir -p "$target_dir"
 if command -v install >/dev/null 2>&1; then

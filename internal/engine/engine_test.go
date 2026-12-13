@@ -34,6 +34,35 @@ func TestExecuteSingle_Happy(t *testing.T) {
 	}
 }
 
+func TestExecuteSingle_ResponseBodyLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		size      int64
+		truncated bool
+	}{
+		{name: "at limit", size: maxResponseBodyBytes},
+		{name: "over limit", size: maxResponseBodyBytes + 1, truncated: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write(make([]byte, tc.size))
+			}))
+			defer srv.Close()
+
+			result := ExecuteSingle(context.Background(), defaultClient, srv.URL, "GET", nil, "")
+			if result.Error != "" {
+				t.Fatalf("error = %q", result.Error)
+			}
+			if got := int64(len(result.ResponseBody)); got != maxResponseBodyBytes {
+				t.Fatalf("body length = %d, want %d", got, maxResponseBodyBytes)
+			}
+			if result.ResponseTruncated != tc.truncated {
+				t.Fatalf("ResponseTruncated = %v, want %v", result.ResponseTruncated, tc.truncated)
+			}
+		})
+	}
+}
+
 func TestExecuteSingle_Timeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(5 * time.Second)
