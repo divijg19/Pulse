@@ -4,7 +4,7 @@ project_name: pulse
 
 before:
   hooks:
-    - go mod tidy
+    - go mod tidy -diff
     - bun install --cwd=web --frozen-lockfile
     - bun --cwd=web run build
 
@@ -12,6 +12,8 @@ builds:
   - id: pulse
     main: ./cmd/pulse
     binary: pulse
+    flags:
+      - -trimpath
     env:
       - CGO_ENABLED=0
     goos:

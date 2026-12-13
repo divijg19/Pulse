@@ -131,6 +131,7 @@ Event payload fields:
 - `error` error string when execution/read fails.
 - `responseHeaders` flattened response header map.
 - `responseBody` truncated response body capture (10 KiB max).
+- `responseTruncated` true when `responseBody` hit the capture limit.
 - `requestMethod` HTTP method of the request.
 - `requestUrl` URL of the request.
 - `runId` run correlation identifier (also returned by `POST /run`).
@@ -140,7 +141,7 @@ Streaming semantics:
 - Event type is `result`.
 - The stream opens with a `retry: 3000` hint so EventSource clients reconnect promptly.
 - A `: keepalive` comment is emitted every 15 seconds on an idle stream so proxies do not drop the connection.
-- SSE writer flushes after each event.
+- SSE writer flushes after each event and bounds each write with a deadline.
 - Stream loop exits on client disconnect, channel close, or write failure.
 
 ## Concurrency and Cancellation Model

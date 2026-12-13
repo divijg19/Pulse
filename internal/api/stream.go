@@ -23,6 +23,10 @@ const streamClientBuffer = runconfig.MaxConcurrency * 8
 // It is a variable so tests can shorten it.
 var streamHeartbeatInterval = 15 * time.Second
 
+// streamWriteTimeout bounds each SSE write so a stuck client cannot pin a
+// handler goroutine forever.
+const streamWriteTimeout = 10 * time.Second
+
 // streamRetryHint tells EventSource clients how long to wait before
 // reconnecting after a dropped stream.
 const streamRetryHint = "retry: 3000\n\n"
@@ -38,7 +42,15 @@ func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+	controller := http.NewResponseController(w)
+	writeFrame := func(format string, args ...any) error {
+		_ = controller.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+		if _, err := fmt.Fprintf(w, format, args...); err != nil {
+			return err
+		}
+		flusher.Flush()
+		return nil
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -53,10 +65,9 @@ func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Hub.Add(clientChan)
 	defer h.Hub.Remove(clientChan)
 
-	if _, err := fmt.Fprint(w, streamRetryHint); err != nil {
+	if err := writeFrame(streamRetryHint); err != nil {
 		return
 	}
-	flusher.Flush()
 
 	heartbeat := time.NewTicker(streamHeartbeatInterval)
 	defer heartbeat.Stop()
@@ -72,15 +83,13 @@ func (h *StreamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				slog.Warn("dropping unencodable stream event", "type", event.Type, "error", err)
 				continue
 			}
-			if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, jsonData); err != nil {
+			if err := writeFrame("event: %s\ndata: %s\n\n", event.Type, jsonData); err != nil {
 				return
 			}
-			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := fmt.Fprint(w, ": keepalive\n\n"); err != nil {
+			if err := writeFrame(": keepalive\n\n"); err != nil {
 				return
 			}
-			flusher.Flush()
 		case <-r.Context().Done():
 			// The client closed the connection (browser tab closed)
 			return

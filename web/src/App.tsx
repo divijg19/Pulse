@@ -14,6 +14,7 @@ type Result = {
 
 	responseHeaders?: Record<string, string>;
 	responseBody?: string;
+	responseTruncated?: boolean;
 
 	requestMethod?: string;
 	requestUrl?: string;
@@ -656,6 +657,11 @@ export default function App() {
 								<h3 class="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">
 									Response Body
 								</h3>
+								<Show when={selectedResult()?.responseTruncated}>
+									<div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-mono text-amber-300">
+										Response body truncated at the capture limit.
+									</div>
+								</Show>
 								<pre class="bg-black/50 p-4 rounded-xl border border-white/10 overflow-x-auto text-xs text-zinc-300 whitespace-pre-wrap wrap-break-word">
 									{selectedResult()?.responseBody || ""}
 								</pre>
